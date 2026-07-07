@@ -1,0 +1,6 @@
+[submodule "backends/kalibr"]
+	path = backends/kalibr
+	url = https://github.com/ethz-asl/kalibr.git
+[submodule "backends/basalt"]
+	path = backends/basalt
+	url = https://github.com/VladyslavUsenko/basalt.git
