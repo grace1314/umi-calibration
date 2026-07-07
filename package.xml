@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>umi_module</name>
+  <version>0.1.0</version>
+  <description>UMI Module</description>
+  
+  <maintainer email="umi-dev@example.com">UMI Developer</maintainer>
+  <license>BSD</license>
+  
+  <author email="umi-dev@example.com">UMI Team</author>
+  
+  <buildtool_depend>catkin</buildtool_depend>
+  <build_depend>roscpp</build_depend>
+  <build_depend>rospy</build_depend>
+  <build_depend>std_msgs</build_depend>
+  <exec_depend>roscpp</exec_depend>
+  <exec_depend>rospy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+</package>
