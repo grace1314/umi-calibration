@@ -1,0 +1,18 @@
+[Unit]
+Description=UMI Tools ROS camera and IMU services
+After=network.target mnt-sdcard.mount
+Wants=network.target
+RequiresMountsFor=/mnt/sdcard
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/umitools
+Environment=HOME=/root
+ExecStart=/bin/bash -lc 'source /root/catkin_ws/devel/setup.bash && exec roslaunch /opt/umitools/umitools.launch'
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

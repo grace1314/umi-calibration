@@ -12,5 +12,6 @@ setup(
         'rospy',
         'numpy',
         'opencv-python',
+        'PyYAML',
     ],
 )

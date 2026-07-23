@@ -1,0 +1,20 @@
+[Unit]
+Description=UMI Tools button recorder and web preview
+After=network.target umitools-imu.service
+Wants=umitools-imu.service
+RequiresMountsFor=/mnt/sdcard
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/umitools
+Environment=HOME=/root
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/bin/bash -lc 'source /root/catkin_ws/devel/setup.bash && exec python3 /opt/umitools/backend/main.py'
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=45
+KillSignal=SIGINT
+
+[Install]
+WantedBy=multi-user.target

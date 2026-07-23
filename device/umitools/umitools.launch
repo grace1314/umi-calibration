@@ -1,0 +1,4 @@
+<launch>
+  <include file="$(find seeker_cam_bridge)/launch/test_4cam.launch" />
+  <include file="$(find seeker_sensors)/launch/imu.launch" />
+</launch>

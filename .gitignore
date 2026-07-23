@@ -27,6 +27,10 @@ devel/
 install/
 .catkin_tools/
 
+# Large local artifacts staged for release/LFS upload separately
+artifacts/datasets/cam_imu_20260721_205059.bag
+artifacts/docker/kalibr_filtered_umi.tar.gz
+
 # OS
 .DS_Store
 *.log

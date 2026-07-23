@@ -1,0 +1,39 @@
+project:
+  name: UMI four-fisheye camera + IMU calibration
+  host_os: Windows + WSL Ubuntu 22.04
+  kalibr_environment: ROS Noetic Kalibr image
+
+datasets:
+  wsl_root: /home/grace/UMIdata_20260721
+  camera_only_bag: /home/grace/UMIdata_20260721/calibration_single_20260721_202054/bags/calibration_single_20260721_202054.bag
+  camera_imu_bag: /home/grace/UMIdata_20260721/cam_imu_20260721_205059/bags/cam_imu_20260721_205059.bag
+  validation_bag: /home/grace/UMIdata_20260721/cam_imu_20260721_205401/bags/cam_imu_20260721_205401.bag
+  mask_root: /home/grace/umi_masks/calibration_single_20260721_162033/generated_masks/masks
+  fov_mask_root: /home/grace/umi_masks/calibration_single_20260721_162033/generated_masks/fov_zone_masks
+
+camera_model_policy:
+  primary_model: ds-none
+  comparison_models:
+    - pinhole-equi
+    - omni-radtan
+  downstream_export:
+    sqrtvins: kannala-brandt
+
+fov_acceptance:
+  fov90_rmse_px: 0.3
+  fov150_rmse_px: 0.5
+  fov180_rmse_px: 0.8
+
+capture_policy:
+  front_stereo_min_groups: 40
+  single_camera_intrinsic_min_groups: 30
+  adjacent_pair_extrinsic_min_groups: 20
+  recommended_distance_m:
+    near: [0.5, 0.8]
+    middle: [1.0, 1.5]
+    far: [2.0, 3.0]
+  camera_mode:
+    exposure: manual
+    gain: manual
+    motion_for_camera_only: static_single_frame
+    motion_for_camera_imu: continuous_six_dof_excitation

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UMI Tools | 四目鱼眼 + IMU 采集台</title>
+  <style>
+    :root { color-scheme:dark; --bg:#081019; --panel:#111d29; --line:#263849; --text:#eaf3fb; --muted:#91a6b8; --green:#2ee59d; --red:#ff5f6d; --amber:#ffca62; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-width:920px; background:radial-gradient(circle at 50% -20%,#17304a 0,#081019 42%); color:var(--text); font:14px/1.45 system-ui,"Microsoft YaHei",sans-serif; }
+    header { height:68px; display:flex; align-items:center; justify-content:space-between; padding:0 24px; border-bottom:1px solid var(--line); background:rgba(8,16,25,.88); position:sticky; top:0; z-index:4; backdrop-filter:blur(12px); }
+    .brand h1 { margin:0; font-size:19px; letter-spacing:.4px; }
+    .brand div { color:var(--muted); font-size:12px; margin-top:2px; }
+    .statusline { display:flex; align-items:center; gap:12px; }
+    .pill { padding:7px 11px; border:1px solid var(--line); border-radius:20px; color:var(--muted); background:#0a141e; }
+    .dot { display:inline-block; width:8px; height:8px; margin-right:7px; border-radius:50%; background:var(--red); box-shadow:0 0 10px currentColor; }
+    .dot.ok { background:var(--green); }
+    main { padding:20px 24px 28px; display:grid; grid-template-columns:minmax(650px,1fr) 340px; gap:18px; max-width:1660px; margin:auto; }
+    main > *, .card { min-width:0; }
+    .camera-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-content:start; }
+    .camera { position:relative; aspect-ratio:16/10; background:#020609; border:1px solid var(--line); border-radius:10px; overflow:hidden; box-shadow:0 12px 35px rgba(0,0,0,.22); }
+    .camera img { width:100%; height:100%; object-fit:contain; display:block; }
+    .camera .meta { position:absolute; left:10px; bottom:9px; background:rgba(0,0,0,.68); border-radius:5px; padding:4px 7px; color:#d4e2ed; font-size:12px; }
+    .camera .fov-overlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+    .fov-ring { fill:none; stroke-width:4; vector-effect:non-scaling-stroke; filter:drop-shadow(0 0 4px rgba(0,0,0,.9)); }
+    .fov-90 { stroke:#ffe84a; }
+    .fov-150 { stroke:#29ff62; }
+    .fov-180 { stroke:#ff7a1a; }
+    .fov-label { font:700 34px system-ui,"Microsoft YaHei",sans-serif; paint-order:stroke; stroke:#000; stroke-width:5px; }
+    .camera-grid.hide-fov .fov-overlay { display:none; }
+    .camera-grid.off .camera::after { content:"仅 IMU 模式 · 相机服务已关闭"; position:absolute; inset:0; display:grid; place-items:center; color:var(--muted); background:rgba(2,6,9,.88); font-weight:700; }
+    .camera-grid.starting .camera::after { content:"四目相机启动中..."; position:absolute; inset:0; display:grid; place-items:center; color:var(--amber); background:rgba(2,6,9,.82); font-weight:700; }
+    aside { display:flex; flex-direction:column; gap:12px; }
+    .card { background:linear-gradient(145deg,rgba(20,34,47,.98),rgba(12,23,33,.98)); border:1px solid var(--line); border-radius:10px; padding:16px; }
+    .card h2 { margin:0 0 13px; font-size:14px; color:#cfe1ef; }
+    .record-state { font-size:28px; font-weight:700; letter-spacing:.5px; margin:8px 0 4px; }
+    .record-state.recording { color:var(--red); }
+    .record-state.complete { color:var(--green); }
+    .muted { color:var(--muted); }
+    #recordPath { word-break:break-all; font-size:12px; min-height:34px; }
+    .kv { display:grid; grid-template-columns:82px 1fr; gap:8px; padding:6px 0; border-bottom:1px solid rgba(38,56,73,.58); }
+    .kv:last-child { border:0; }
+    .kv span:first-child { color:var(--muted); }
+    .actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(90px,1fr)); gap:8px; margin-top:14px; }
+    [hidden] { display:none !important; }
+    button { border:0; border-radius:7px; padding:11px 10px; font-weight:700; color:#05130d; background:var(--green); cursor:pointer; }
+    button.stop { background:var(--red); color:white; }
+    button:disabled, input:disabled, select:disabled { cursor:not-allowed; opacity:.42; }
+    select, input[type=number] { width:100%; border:1px solid var(--line); border-radius:7px; padding:8px; color:var(--text); background:#09141e; }
+    input[type=range] { width:100%; accent-color:var(--green); }
+    input[type=checkbox] { accent-color:var(--green); }
+    .imu-values { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+    .imu-values div { padding:8px 5px; border-radius:6px; background:#09141e; text-align:center; }
+    .imu-values small { color:var(--muted); display:block; }
+    .exposure-row { display:grid; grid-template-columns:64px 1fr 90px; gap:8px; align-items:center; margin:9px 0; }
+    .exposure-row label { color:#cfe1ef; }
+    .exposure-note { margin:10px 0 0; font-size:12px; }
+    .service-state { display:flex; gap:12px; margin-top:8px; color:var(--muted); font-size:12px; }
+    .service-state b.on { color:var(--green); }
+    .service-state b.off { color:var(--red); }
+    .service-state b.starting { color:var(--amber); }
+    .error { color:#ff9ba4; word-break:break-word; margin-top:8px; }
+    footer { max-width:1660px; margin:0 auto; padding:0 24px 22px; color:var(--muted); font-size:12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><h1>UMI Tools · RK3576 四目鱼眼 + IMU 采集台</h1><div>板端原始数据录制 · Wi-Fi 低帧率预览</div></div>
+    <div class="statusline">
+      <span class="pill"><i id="deviceDot" class="dot"></i><span id="deviceText">正在连接</span></span>
+      <span id="batteryPill" class="pill">电池 <b id="batteryText">--</b></span>
+      <span class="pill">SD <b id="diskFree">--</b> GB 可用</span>
+    </div>
+  </header>
+  <main>
+    <section id="cameraGrid" class="camera-grid">
+      <div class="camera"><img id="img-left" alt="left"><svg class="fov-overlay" viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid meet"><circle class="fov-ring fov-90" cx="960" cy="600" r="464"></circle><circle class="fov-ring fov-150" cx="960" cy="600" r="774"></circle><circle class="fov-ring fov-180" cx="960" cy="600" r="929"></circle><text class="fov-label fov-90" x="28" y="42">90</text><text class="fov-label fov-150" x="28" y="82">150</text><text class="fov-label fov-180" x="28" y="122">180</text></svg><div id="meta-left" class="meta">左目 · 等待图像</div></div>
+      <div class="camera"><img id="img-right" alt="right"><svg class="fov-overlay" viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid meet"><circle class="fov-ring fov-90" cx="960" cy="600" r="464"></circle><circle class="fov-ring fov-150" cx="960" cy="600" r="774"></circle><circle class="fov-ring fov-180" cx="960" cy="600" r="929"></circle><text class="fov-label fov-90" x="28" y="42">90</text><text class="fov-label fov-150" x="28" y="82">150</text><text class="fov-label fov-180" x="28" y="122">180</text></svg><div id="meta-right" class="meta">右目 · 等待图像</div></div>
+      <div class="camera"><img id="img-bleft" alt="bleft"><svg class="fov-overlay" viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid meet"><circle class="fov-ring fov-90" cx="960" cy="600" r="464"></circle><circle class="fov-ring fov-150" cx="960" cy="600" r="774"></circle><circle class="fov-ring fov-180" cx="960" cy="600" r="929"></circle><text class="fov-label fov-90" x="28" y="42">90</text><text class="fov-label fov-150" x="28" y="82">150</text><text class="fov-label fov-180" x="28" y="122">180</text></svg><div id="meta-bleft" class="meta">后左 · 等待图像</div></div>
+      <div class="camera"><img id="img-bright" alt="bright"><svg class="fov-overlay" viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid meet"><circle class="fov-ring fov-90" cx="960" cy="600" r="464"></circle><circle class="fov-ring fov-150" cx="960" cy="600" r="774"></circle><circle class="fov-ring fov-180" cx="960" cy="600" r="929"></circle><text class="fov-label fov-90" x="28" y="42">90</text><text class="fov-label fov-150" x="28" y="82">150</text><text class="fov-label fov-180" x="28" y="122">180</text></svg><div id="meta-bright" class="meta">后右 · 等待图像</div></div>
+    </section>
+    <aside>
+      <div class="card">
+        <h2>录制状态</h2>
+        <div class="kv"><span>采集模式</span><select id="captureMode"><option value="camera_only">仅四目鱼眼相机</option><option value="imu_only">仅原始 IMU</option><option value="cam_imu">四目鱼眼相机 + IMU</option><option value="calibration_single">标定单帧（仅四目）</option></select></div>
+        <div id="modeTopics" class="muted">等待模式信息</div>
+        <div class="service-state"><span>相机 <b id="cameraService">--</b></span><span>IMU <b id="imuService">--</b></span></div>
+        <div id="recordState" class="record-state">IDLE</div>
+        <div id="recordPath" class="muted">等待开始</div>
+        <div class="kv"><span>时长</span><b id="elapsed">0.0 s</b></div>
+        <div class="kv"><span>数据量</span><b id="recordSize">0 MB</b></div>
+        <div id="captureStats" class="kv" hidden><span>已采集</span><b><span id="captureCount">0</span> 组（每组四帧）</b></div>
+        <div class="kv"><span>按键</span><b id="keyEvent">暂无</b></div>
+        <div class="actions"><button id="startBtn">开始录制</button><button id="captureBtn" hidden>采集一组</button><button id="stopBtn" class="stop">停止录制</button></div>
+        <div id="recordError" class="error"></div>
+      </div>
+      <div class="card">
+        <h2>四目统一相机控制</h2>
+        <div class="kv"><span>AE 模式</span><select id="aeMode"><option value="manual">手动固定</option><option value="auto">自动 AE</option></select></div>
+        <div class="exposure-row"><label>曝光</label><input id="exposureRangeInput" type="range"><input id="exposureNumber" type="number"></div>
+        <div class="exposure-row"><label>模拟增益</label><input id="gainRangeInput" type="range"><input id="gainNumber" type="number"></div>
+        <button id="applyCameraControl" type="button">应用到四个相机</button>
+        <p id="cameraControlState" class="muted exposure-note">正在读取 AIQ 状态...</p>
+        <p class="muted exposure-note">手动模式暂停 AE，四路固定曝光和增益；自动模式恢复 Rockchip AIQ 自动调节。录制期间锁定。</p>
+        <div id="cameraControlError" class="error"></div>
+      </div>
+      <div class="card">
+        <h2>IMU · BMI270</h2>
+        <div class="kv"><span>连接</span><b id="imuOnline">离线</b></div>
+        <div class="imu-values">
+          <div><small>AX</small><b id="ax">--</b></div><div><small>AY</small><b id="ay">--</b></div><div><small>AZ</small><b id="az">--</b></div>
+          <div><small>GX</small><b id="gx">--</b></div><div><small>GY</small><b id="gy">--</b></div><div><small>GZ</small><b id="gz">--</b></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>预览设置</h2>
+        <div class="kv"><span>FOV</span><label><input id="fovOverlayToggle" type="checkbox" checked> 90 / 150 / 180 参考圈</label></div>
+        <div class="kv"><span>帧率</span><b><span id="fpsValue">3</span> FPS</b></div>
+        <input id="fps" type="range" min="1" max="5" step="1" value="3">
+        <p class="muted">黄=90°，绿=150°，橙=180°。只改变网页预览，rosbag 原始数据不受影响。</p>
+      </div>
+    </aside>
+  </main>
+  <footer>物理按键：连续模式下 KEY_RECORD 开始录制；标定单帧模式下每按一次 KEY_RECORD 采集一组（首次会自动开始会话）；KEY_STOP 停止并封装 rosbag。浏览器断开不会停止板端录制。</footer>
+  <script>
+    const names=['left','right','bleft','bright'];
+    const labels={left:'左目',right:'右目',bleft:'后左',bright:'后右'};
+    let previewFps=3, imageTimer=null, cameraActive=true, cameraControlLocked=false;
+    const $=id=>document.getElementById(id);
+    const formatBytes=n=>n<1e6?`${(n/1e3).toFixed(1)} KB`:n<1e9?`${(n/1e6).toFixed(1)} MB`:`${(n/1e9).toFixed(2)} GB`;
+    async function api(path,options={}) { const r=await fetch(path,options); const d=await r.json(); if(!r.ok) throw new Error(d.error||r.statusText); return d; }
+    function updateCameraControlInputs(){
+      const disabled=cameraControlLocked||!cameraActive, manual=$('aeMode').value==='manual';
+      $('aeMode').disabled=disabled;
+      $('exposureRangeInput').disabled=$('exposureNumber').disabled=disabled||!manual;
+      $('gainRangeInput').disabled=$('gainNumber').disabled=disabled||!manual;
+      $('applyCameraControl').disabled=disabled;
+    }
+    async function applyCameraControl(){
+      try {
+        cameraControlLocked=true; updateCameraControlInputs();
+        $('cameraControlError').textContent='正在统一应用四路相机参数...';
+        await api('/api/camera/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          ae_mode:$('aeMode').value,
+          exposure_us:Number($('exposureNumber').value),
+          gain:Number($('gainNumber').value)
+        })});
+        $('cameraControlError').textContent='四路相机参数已生效。';
+        await refreshStatus();
+      } catch(e) { $('cameraControlError').textContent=e.message; await refreshStatus(); }
+    }
+    function refreshImages(){ if(cameraActive) names.forEach(n=>{$(`img-${n}`).src=`/api/camera/${n}.jpg?t=${Date.now()}`;}); }
+    function resetImageTimer(){ clearInterval(imageTimer); refreshImages(); imageTimer=setInterval(refreshImages,1000/previewFps); }
+    function showService(id,on,starting=false){ const el=$(id); el.textContent=starting?'启动中':(on?'运行中':'已关闭'); el.className=starting?'starting':(on?'on':'off'); }
+    async function refreshStatus(){
+      try {
+        const s=await api('/api/status'); $('deviceDot').classList.add('ok'); $('deviceText').textContent='设备在线';
+        $('diskFree').textContent=s.recording.disk.free_gb??'--';
+        const battery=s.battery||{};
+        if(battery.available){
+          const level=battery.percent_valid?`${battery.percent}%`:'电量校准中';
+          const voltage=Number.isFinite(battery.voltage_v)?`${battery.voltage_v.toFixed(2)} V`:'-- V';
+          $('batteryText').textContent=`${level} · ${voltage} · ${battery.status_label||'未知'}`;
+          $('batteryPill').title=battery.percent_valid?'':`电量计当前上报 ${battery.percent??'--'}%，该百分比暂不可信`;
+        }else{
+          $('batteryText').textContent='未检测到';
+          $('batteryPill').title=battery.error||'';
+        }
+        const service=s.sensor_services; cameraActive=Boolean(service.camera_ready);
+        $('cameraGrid').classList.toggle('off',!service.camera_expected); $('cameraGrid').classList.toggle('starting',Boolean(service.camera_starting));
+        showService('cameraService',cameraActive,Boolean(service.camera_starting)); showService('imuService',Boolean(service.imu_active),service.imu_state==='activating');
+        names.forEach(n=>{const c=s.cameras[n]; $(`meta-${n}`).textContent=`${labels[n]} · ${c.online?'在线':'离线'} · ${c.age_ms??'--'} ms`;});
+        const r=s.recording; $('recordState').textContent=r.state.toUpperCase(); $('recordState').className=`record-state ${r.state}`;
+        $('captureMode').value=r.capture_mode; $('captureMode').disabled=r.active||['starting','stopping','finalizing'].includes(r.state);
+        const mode=r.capture_modes?.[r.capture_mode], single=Boolean(r.single_frame);
+        $('modeTopics').textContent=mode?(single?`${mode.label} · 每次写入四路同一时刻图像`:`${mode.label} · 连续录制 ${mode.topics.length} 个话题`):'未知模式';
+        $('recordPath').textContent=r.session_dir||'等待开始'; $('elapsed').textContent=`${r.elapsed_s.toFixed(1)} s`; $('recordSize').textContent=formatBytes(r.session_bytes);
+        $('recordError').textContent=r.error||service.error||''; $('startBtn').disabled=r.active||r.state==='finalizing'||service.camera_starting; $('stopBtn').disabled=!r.active;
+        $('startBtn').textContent=single?'开始标定会话':'开始录制'; $('stopBtn').textContent=single?'停止并封装':'停止录制';
+        $('captureBtn').hidden=!single; $('captureBtn').disabled=!r.can_capture; $('captureStats').hidden=!single; $('captureCount').textContent=r.capture_count??0;
+        $('keyEvent').textContent=s.keys.last_event||'暂无'; $('imuOnline').textContent=s.imu.online?'在线':'离线';
+        ['ax','ay','az','gx','gy','gz'].forEach(k=>{$(k).textContent=Number.isFinite(s.imu[k])?s.imu[k].toFixed(3):'--';});
+        const x=s.camera_control, exposureSlider=$('exposureRangeInput'), exposureNumber=$('exposureNumber'), gainSlider=$('gainRangeInput'), gainNumber=$('gainNumber');
+        exposureSlider.min=exposureNumber.min=x.exposure_min_us; exposureSlider.max=exposureNumber.max=x.exposure_max_us; exposureSlider.step=exposureNumber.step=x.exposure_step_us;
+        gainSlider.min=gainNumber.min=x.gain_min; gainSlider.max=gainNumber.max=x.gain_max; gainSlider.step=gainNumber.step=x.gain_step;
+        if(!['exposureRangeInput','exposureNumber','gainRangeInput','gainNumber','aeMode'].includes(document.activeElement?.id)){
+          $('aeMode').value=x.ae_mode; exposureSlider.value=exposureNumber.value=x.exposure_us; gainSlider.value=gainNumber.value=x.gain;
+        }
+        cameraControlLocked=Boolean(x.locked); updateCameraControlInputs();
+        $('cameraControlState').textContent=x.ae_mode==='manual'?`AE 已暂停 · 四路固定 ${x.exposure_us} μs / ${Number(x.gain).toFixed(1)}×`:'AE 自动运行 · 曝光与增益由 Rockchip AIQ 调节';
+        $('cameraControlError').textContent=service.camera_starting?'正在启动四目相机服务...':(x.restarting?'正在统一应用相机参数...':(x.error||(!service.camera_expected?'仅 IMU 模式下相机服务关闭，相机参数不可调节。':'')));
+      } catch(e) { $('deviceDot').classList.remove('ok'); $('deviceText').textContent='连接中断'; $('recordError').textContent=e.message; }
+    }
+    $('startBtn').onclick=async()=>{try{await api('/api/record/start',{method:'POST'});refreshStatus();}catch(e){$('recordError').textContent=e.message;}};
+    $('captureBtn').onclick=async()=>{try{const r=await api('/api/record/capture',{method:'POST'});$('recordError').textContent=`已采集第 ${r.capture_count} 组四目图像。`;refreshStatus();}catch(e){$('recordError').textContent=e.message;}};
+    $('stopBtn').onclick=async()=>{try{await api('/api/record/stop',{method:'POST'});refreshStatus();}catch(e){$('recordError').textContent=e.message;}};
+    $('captureMode').onchange=async e=>{try{$('recordError').textContent='正在切换传感器服务...';await api('/api/record/mode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:e.target.value})});$('recordError').textContent='';refreshStatus();}catch(err){$('recordError').textContent=err.message;refreshStatus();}};
+    $('aeMode').onchange=updateCameraControlInputs;
+    $('exposureRangeInput').oninput=e=>$('exposureNumber').value=e.target.value;
+    $('exposureNumber').oninput=e=>$('exposureRangeInput').value=e.target.value;
+    $('gainRangeInput').oninput=e=>$('gainNumber').value=e.target.value;
+    $('gainNumber').oninput=e=>$('gainRangeInput').value=e.target.value;
+    $('applyCameraControl').onclick=applyCameraControl;
+    $('fovOverlayToggle').onchange=e=>$('cameraGrid').classList.toggle('hide-fov',!e.target.checked);
+    $('fps').oninput=async e=>{previewFps=Number(e.target.value);$('fpsValue').textContent=previewFps;resetImageTimer();await api('/api/preview/fps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fps:previewFps})});};
+    resetImageTimer(); refreshStatus(); setInterval(refreshStatus,1000);
+  </script>
+</body>
+</html>

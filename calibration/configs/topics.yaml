@@ -1,0 +1,27 @@
+cameras:
+  c1:
+    name: bleft
+    role: left-rear
+    compressed_topic: /fisheye/bleft/image_raw/compressed
+    raw_topic: /fisheye/bleft/image_raw
+  c2:
+    name: left
+    role: front-left
+    compressed_topic: /fisheye/left/image_raw/compressed
+    raw_topic: /fisheye/left/image_raw
+  c3:
+    name: right
+    role: front-right
+    compressed_topic: /fisheye/right/image_raw/compressed
+    raw_topic: /fisheye/right/image_raw
+  c4:
+    name: bright
+    role: right-rear
+    compressed_topic: /fisheye/bright/image_raw/compressed
+    raw_topic: /fisheye/bright/image_raw
+imu:
+  topic: /imu_data_raw
+primary_pairs:
+  front_stereo: [c2, c3]
+  left_rear_pair: [c1, c2]
+  right_rear_pair: [c3, c4]

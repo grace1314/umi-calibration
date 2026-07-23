@@ -1,0 +1,15 @@
+{
+  "bind": "0.0.0.0",
+  "port": 8080,
+  "record_root": "/mnt/sdcard/UMIdata",
+  "preview_fps": 3,
+  "preview_width": 640,
+  "preview_scale_divisor": 4,
+  "preview_quality": 55,
+  "minimum_free_gb": 2.0,
+  "split_size_mb": 0,
+  "capture_mode": "cam_imu",
+  "camera_ae_mode": "manual",
+  "camera_exposure_us": 6000,
+  "camera_gain": 2.0
+}
